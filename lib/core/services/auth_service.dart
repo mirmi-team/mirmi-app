@@ -254,6 +254,23 @@ class AuthService {
     return imageUrl;
   }
 
+  /// 서버에 프로필 사진 삭제가 생겼는지.
+  ///
+  /// 아직 없다. 백엔드에 `DELETE /users/me/profile-image` 로 요청해 두었고,
+  /// 올라오면 true 로 바꾼다. 그 전까지 화면은 '준비 중' 을 안내한다.
+  static const canDeleteProfileImage = false;
+
+  static Future<void> deleteProfileImage() async {
+    final res = await _send(
+      (token) => http.delete(
+        Uri.parse('$kBaseUrl/users/me/profile-image'),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+    );
+    _checkStatus(res);
+    _cachedMe?['profile_image'] = null;
+  }
+
   static Future<void> sendContact({
     required String subject,
     required String message,
