@@ -177,6 +177,30 @@ class _LaundryReservationScreenState extends State<LaundryReservationScreen>
     }
   }
 
+  /// 지금 어느 세탁기를 예약하고 있는지. 세탁기 페이지의 층 뱃지와 같은 모양.
+  Widget _machineBadge() {
+    final floor = (widget.machine['id'] as int) ~/ 10;
+    final machineNo = widget.machine['machine_no'] as int;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        // 다크는 어두운 틸, 라이트는 브랜드 틴트
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF1E2A2E)
+            : AppBrand.subtle,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        '$floor층 $machineNo호 세탁기',
+        style: const TextStyle(
+          color: _teal,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _palette = AppPalette.of(context);
@@ -239,13 +263,20 @@ class _LaundryReservationScreenState extends State<LaundryReservationScreen>
                           ),
                           const SizedBox(height: 32),
 
-                          Text(
-                            '세탁기 사용 신청',
-                            style: TextStyle(
-                              color: _textColor,
-                              fontSize: 16,
-                              fontWeight: FontWeight(590),
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '세탁기 사용 신청',
+                                  style: TextStyle(
+                                    color: _textColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight(590),
+                                  ),
+                                ),
+                              ),
+                              _machineBadge(),
+                            ],
                           ),
                           const SizedBox(height: 16),
                           Text(
