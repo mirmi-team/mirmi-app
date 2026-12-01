@@ -9,6 +9,7 @@ import '../../shared/app_skeleton.dart';
 ///
 /// 세탁기 페이지와 홈에서 같이 쓴다. 사용 여부는 오늘 시간표
 /// (`LaundryService.getSchedule`)에서 지금 시각에 걸치는 칸으로 판단한다.
+/// 사감이 고장으로 표시한 기기(`status == 'BROKEN'`)는 회색으로 잠근다.
 class LaundryStatusSection extends StatelessWidget {
   const LaundryStatusSection({
     super.key,
@@ -130,10 +131,22 @@ class LaundryStatusSection extends StatelessWidget {
     Map<String, dynamic> machine,
     AppPalette palette,
   ) {
-    final occupant = _occupantOf(index + 1);
+    // 사감이 고장으로 표시한 기기. 누가 예약해 뒀더라도 쓸 수 없으니
+    // 사용 중으로 보이지 않게 한다.
+    final bool isBroken = machine['status'] == 'BROKEN';
+    final occupant = isBroken ? null : _occupantOf(index + 1);
     final bool isOccupied = occupant != null;
 
-    final Widget detailWidget = isOccupied
+    final Widget detailWidget = isBroken
+        ? Text(
+            '고장',
+            style: TextStyle(
+              color: palette.textTertiary,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        : isOccupied
         ? Column(
             children: [
               Text(
@@ -192,6 +205,8 @@ class LaundryStatusSection extends StatelessWidget {
       ),
     );
 
+    // 고장 난 기기는 카드 전체를 흐리게 하고 눌러도 예약 화면으로 가지 않는다.
+    if (isBroken) return Opacity(opacity: 0.4, child: card);
     if (onTapMachine == null) return card;
     return GestureDetector(onTap: () => onTapMachine!(machine), child: card);
   }

@@ -33,3 +33,7 @@ String timeLabel(DateTime at) => '${twoDigit(at.hour)}:${twoDigit(at.minute)}';
 /// 같은 날인지. 시·분은 보지 않는다.
 bool isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// '화' — 요일 한 글자.
+String weekdayLabel(DateTime date) =>
+    const ['월', '화', '수', '목', '금', '토', '일'][date.weekday - 1];
