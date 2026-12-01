@@ -9,6 +9,7 @@ import '../../shared/app_colors.dart';
 import '../../shared/app_palette.dart';
 import '../../shared/image_pick.dart';
 import '../../shared/app_refresh.dart';
+import 'profile_photo_viewer.dart';
 
 class MyPageScreen extends StatefulWidget {
   const MyPageScreen({super.key});
@@ -55,10 +56,22 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
     }
   }
 
-  Future<void> _pickAndUploadImage() async {
-    final filePath = await pickImageFile();
-    if (!mounted || filePath == null) return;
+  /// 프로필 사진을 꾹 눌러 클로즈업한다. 사진 변경·삭제는 거기서만 한다.
+  Future<void> _openPhoto() async {
+    final edit = await showProfilePhotoViewer(
+      context,
+      image: _profileImageProvider(),
+    );
+    if (!mounted || edit == null) return;
+    switch (edit) {
+      case PickedProfilePhoto(:final path):
+        await _uploadImage(path);
+      case DeleteProfilePhoto():
+        await _deleteImage();
+    }
+  }
 
+  Future<void> _uploadImage(String filePath) async {
     setState(() => _uploading = true);
     try {
       final uploadPath = await compressImage(filePath);
@@ -87,19 +100,33 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
     }
   }
 
-  void _showImagePreview(ImageProvider imageProvider) {
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        opaque: false,
-        barrierColor: Colors.black87,
-        transitionDuration: const Duration(milliseconds: 350),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, a, b) =>
-            _ImagePreviewOverlay(imageProvider: imageProvider),
-        transitionsBuilder: (_, animation, b, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+  Future<void> _deleteImage() async {
+    if (!AuthService.canDeleteProfileImage) {
+      showInfoBanner('사진 삭제는 서버 준비 중입니다.');
+      return;
+    }
+    setState(() => _uploading = true);
+    try {
+      final oldPath = _user?['profile_image'] as String?;
+      await AuthService.deleteProfileImage();
+      if (oldPath != null) {
+        PaintingBinding.instance.imageCache.evict(NetworkImage(oldPath));
+      }
+      if (!mounted) return;
+      setState(() {
+        _localImage = null;
+        _user = {...?_user, 'profile_image': null};
+      });
+      showSuccessBanner('프로필 사진을 삭제했습니다.');
+    } on SessionExpiredException {
+      if (mounted) context.go('/login');
+    } on ApiException catch (e) {
+      if (mounted) showErrorBanner(e.message);
+    } catch (_) {
+      if (mounted) showErrorBanner('프로필 사진을 삭제하지 못했습니다.');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   ImageProvider? _profileImageProvider() {
@@ -147,9 +174,7 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
                       Stack(
                         children: [
                           GestureDetector(
-                            onLongPress: imageProvider != null
-                                ? () => _showImagePreview(imageProvider)
-                                : null,
+                            onLongPress: _uploading ? null : _openPhoto,
                             child: Hero(
                               tag: 'profile_photo',
                               child: Container(
@@ -178,14 +203,16 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
                               ),
                             ),
                           ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: GestureDetector(
-                              onTap: _uploading ? null : _pickAndUploadImage,
+                          // 사진 변경은 클로즈업에서만 한다. 여기에는 올리는
+                          // 중일 때만 진행 표시를 띄운다.
+                          if (_uploading)
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
                               child: Container(
                                 width: 28,
                                 height: 28,
+                                padding: const EdgeInsets.all(5),
                                 decoration: BoxDecoration(
                                   color: _teal,
                                   shape: BoxShape.circle,
@@ -194,22 +221,12 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
                                     width: 2,
                                   ),
                                 ),
-                                child: _uploading
-                                    ? const Padding(
-                                        padding: EdgeInsets.all(5),
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.edit,
-                                        color: Colors.white,
-                                        size: 13,
-                                      ),
+                                child: const CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
 
@@ -403,50 +420,3 @@ class _MenuItem extends StatelessWidget {
 }
 
 // ── 이미지 프리뷰 오버레이 ─────────────────────────────────────────────
-
-class _ImagePreviewOverlay extends StatefulWidget {
-  const _ImagePreviewOverlay({required this.imageProvider});
-  final ImageProvider imageProvider;
-
-  @override
-  State<_ImagePreviewOverlay> createState() => _ImagePreviewOverlayState();
-}
-
-class _ImagePreviewOverlayState extends State<_ImagePreviewOverlay> {
-  double _scale = 1.0;
-  double _startScale = 1.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
-        behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: GestureDetector(
-            onScaleStart: (_) => _startScale = _scale,
-            onScaleUpdate: (d) => setState(
-              () => _scale = (_startScale * d.scale).clamp(1.0, 4.0),
-            ),
-            onScaleEnd: (_) => setState(() => _scale = 1.0),
-            child: Transform.scale(
-              scale: _scale,
-              child: Hero(
-                tag: 'profile_photo',
-                child: ClipOval(
-                  child: Image(
-                    image: widget.imageProvider,
-                    width: 280,
-                    height: 280,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
