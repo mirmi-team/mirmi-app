@@ -144,3 +144,135 @@ class _ConfirmDialog extends StatelessWidget {
     );
   }
 }
+
+/// 할 수 없다는 걸 알리는 다이얼로그. 고를 것이 없어 버튼은 하나뿐이다.
+///
+/// [showConfirmDialog] 는 '할까요?' 를 묻는 모양이라 막혔다는 안내에 쓰면
+/// 경고로 읽히지 않는다. 빨간 아이콘으로 막혔다는 걸 먼저 보여준다.
+///
+/// [highlight] 를 주면 메시지 아래 빨간 칸으로 따로 짚어준다. 왜 막혔는지
+/// 가리키는 값(이미 잡힌 예약 시간 등)을 넣는다.
+Future<void> showWarningDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String? highlight,
+  String buttonText = '확인',
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.6),
+    builder: (context) => _WarningDialog(
+      title: title,
+      message: message,
+      highlight: highlight,
+      buttonText: buttonText,
+    ),
+  );
+}
+
+class _WarningDialog extends StatelessWidget {
+  const _WarningDialog({
+    required this.title,
+    required this.message,
+    required this.highlight,
+    required this.buttonText,
+  });
+
+  final String title;
+  final String message;
+  final String? highlight;
+  final String buttonText;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final error = palette.statusError;
+
+    return Dialog(
+      backgroundColor: palette.bgSurface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: error.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.priority_high_rounded, color: error, size: 30),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: palette.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.6,
+                color: palette.textSecondary,
+              ),
+            ),
+            if (highlight case final highlight?) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: error.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  highlight,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: error,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  backgroundColor: palette.borderDefault,
+                  foregroundColor: palette.textPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                child: Text(
+                  buttonText,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

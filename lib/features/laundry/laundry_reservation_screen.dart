@@ -144,17 +144,22 @@ class _LaundryReservationScreenState extends State<LaundryReservationScreen>
         date: today,
         floor: (widget.machine['id'] as int) ~/ 10,
       );
-      final alreadyReserved = schedule.any(
+      final mine = schedule.where(
         (s) =>
             s['room_number'] == roomNumber || s['room_number_2'] == roomNumber,
       );
-      if (alreadyReserved) {
+      if (mine.isNotEmpty) {
+        // 이미 잡힌 칸을 짚어줘야 왜 안 되는지 바로 안다.
+        final taken = mine.first;
+        final start = (taken['start_time'] as String).substring(0, 5);
+        final end = (taken['end_time'] as String).substring(0, 5);
+        final fixed = taken['type'] == 'FIXED' ? ' (고정)' : '';
         if (mounted) {
-          await showConfirmDialog(
+          await showWarningDialog(
             context,
-            title: '이미 예약한 시간이 있어요',
-            message: '같은 날짜에는 호실당 한 번만 예약할 수 있습니다',
-            cancelText: '닫기',
+            title: '오늘은 더 예약할 수 없어요',
+            message: '같은 날에는 호실당 한 번만 예약할 수 있습니다.\n이미 잡힌 예약이 있어요.',
+            highlight: '${taken['machine_no']}호 세탁기 · $start~$end$fixed',
           );
         }
         return;
