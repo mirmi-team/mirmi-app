@@ -23,6 +23,8 @@ class AppTopBar extends StatefulWidget implements PreferredSizeWidget {
 }
 
 class _AppTopBarState extends State<AppTopBar> {
+  static const _defaultIcon = Icon(Icons.person, size: 20, color: Colors.white);
+
   String? _profileImage;
 
   @override
@@ -70,13 +72,24 @@ class _AppTopBarState extends State<AppTopBar> {
           padding: const EdgeInsets.only(right: 20),
           child: GestureDetector(
             onTap: _goToMyPage,
-            child: CircleAvatar(
-              radius: 20,
-              backgroundColor: AppColors.avatarBg,
-              backgroundImage: imageProvider,
+            // CircleAvatar 의 backgroundImage 는 불러오기에 실패하면 회색 원만
+            // 남긴다. 사진이 없는 사람도 서버가 열리지 않는 주소를 줄 때가 있어서,
+            // 마이페이지처럼 실패하면 기본 아이콘으로 바꿔 그린다.
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: AppColors.avatarBg,
+                shape: BoxShape.circle,
+              ),
+              clipBehavior: Clip.antiAlias,
               child: imageProvider == null
-                  ? const Icon(Icons.person, size: 20, color: Colors.white)
-                  : null,
+                  ? _defaultIcon
+                  : Image(
+                      image: imageProvider,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _defaultIcon,
+                    ),
             ),
           ),
         ),
