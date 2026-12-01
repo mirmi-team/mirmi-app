@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../shared/submit_button.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/app_back_button.dart';
+import '../../shared/app_banner.dart';
 import '../../shared/app_colors.dart';
 import '../../shared/app_palette.dart';
 
@@ -18,7 +19,7 @@ class SignupScreen extends StatefulWidget {
   State<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
+class _SignupScreenState extends State<SignupScreen> with AppBannerMixin {
   _Step _step = _Step.email;
 
   // email step
@@ -370,11 +371,7 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: _errorColor));
-  }
+  void _showError(String msg) => showErrorBanner(msg);
 
   // ── Build ──────────────────────────────────────────────────────
 
@@ -386,67 +383,73 @@ class _SignupScreenState extends State<SignupScreen> {
       child: Scaffold(
         backgroundColor: _bgColor,
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppBackButton(
-                onTap: _onBack,
-                padding: const EdgeInsets.only(left: 16, top: 8),
-              ),
-              Expanded(
-                child: ClipRect(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        alignment: Alignment.topLeft,
-                        children: [...previousChildren, ?currentChild],
-                      ),
-                      transitionBuilder: (child, animation) {
-                        final entering = child.key == ValueKey(_step);
-                        final tween = _goingForward
-                            ? (entering
-                                  ? Tween<Offset>(
-                                      begin: const Offset(1, 0),
-                                      end: Offset.zero,
-                                    )
-                                  : Tween<Offset>(
-                                      begin: const Offset(-1, 0),
-                                      end: Offset.zero,
-                                    ))
-                            : (entering
-                                  ? Tween<Offset>(
-                                      begin: const Offset(-1, 0),
-                                      end: Offset.zero,
-                                    )
-                                  : Tween<Offset>(
-                                      begin: const Offset(1, 0),
-                                      end: Offset.zero,
-                                    ));
-                        return SlideTransition(
-                          position: tween.animate(
-                            CurvedAnimation(
-                              parent: animation,
-                              curve: Curves.easeInOut,
-                            ),
+        body: Stack(
+          children: [
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppBackButton(
+                    onTap: _onBack,
+                    padding: const EdgeInsets.only(left: 16, top: 8),
+                  ),
+                  Expanded(
+                    child: ClipRect(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                alignment: Alignment.topLeft,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          transitionBuilder: (child, animation) {
+                            final entering = child.key == ValueKey(_step);
+                            final tween = _goingForward
+                                ? (entering
+                                      ? Tween<Offset>(
+                                          begin: const Offset(1, 0),
+                                          end: Offset.zero,
+                                        )
+                                      : Tween<Offset>(
+                                          begin: const Offset(-1, 0),
+                                          end: Offset.zero,
+                                        ))
+                                : (entering
+                                      ? Tween<Offset>(
+                                          begin: const Offset(-1, 0),
+                                          end: Offset.zero,
+                                        )
+                                      : Tween<Offset>(
+                                          begin: const Offset(1, 0),
+                                          end: Offset.zero,
+                                        ));
+                            return SlideTransition(
+                              position: tween.animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeInOut,
+                                ),
+                              ),
+                              child: child,
+                            );
+                          },
+                          child: SizedBox(
+                            key: ValueKey(_step),
+                            width: double.infinity,
+                            child: _buildCurrentStep(),
                           ),
-                          child: child,
-                        );
-                      },
-                      child: SizedBox(
-                        key: ValueKey(_step),
-                        width: double.infinity,
-                        child: _buildCurrentStep(),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  _buildFooter(),
+                ],
               ),
-              _buildFooter(),
-            ],
-          ),
+            ),
+            buildBanner(),
+          ],
         ),
       ),
     );

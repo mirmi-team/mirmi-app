@@ -18,6 +18,7 @@ class LaundryStatusSection extends StatelessWidget {
     required this.todaySchedule,
     this.onTapMachine,
     this.loading = false,
+    this.showMachines = true,
   });
 
   final int? floor;
@@ -31,6 +32,12 @@ class LaundryStatusSection extends StatelessWidget {
 
   /// true 면 기기 자리에 스켈레톤을 놓는다. 제목과 층 뱃지는 그대로 보인다.
   final bool loading;
+
+  /// false 면 기기 카드를 접는다. 제목과 층 뱃지는 남는다.
+  ///
+  /// 카드는 늘 '지금' 상태라, 세탁기 페이지에서 다른 날 예약표를 보는 동안에는
+  /// 접어 둔다. (사감 세탁기 관리와 같은 동작)
+  final bool showMachines;
 
   static const _teal = AppBrand.primary;
 
@@ -100,29 +107,40 @@ class LaundryStatusSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        AppSkeletonSwitcher(
-          loading: loading,
-          skeleton: Row(
-            children: [
-              for (int i = 0; i < _skeletonCount; i++) ...[
-                const Expanded(
-                  child: AppSkeleton(height: _cardHeight, radius: 10),
-                ),
-                if (i != _skeletonCount - 1) const SizedBox(width: 8),
-              ],
-            ],
-          ),
-          child: Row(
-            children: [
-              for (int i = 0; i < machines.length; i++) ...[
-                Expanded(child: _buildMachineCard(i, machines[i], palette)),
-                if (i != machines.length - 1) const SizedBox(width: 8),
-              ],
-            ],
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: showMachines
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: _buildCards(palette),
+                )
+              : const SizedBox(width: double.infinity),
         ),
       ],
+    );
+  }
+
+  Widget _buildCards(AppPalette palette) {
+    return AppSkeletonSwitcher(
+      loading: loading,
+      skeleton: Row(
+        children: [
+          for (int i = 0; i < _skeletonCount; i++) ...[
+            const Expanded(child: AppSkeleton(height: _cardHeight, radius: 10)),
+            if (i != _skeletonCount - 1) const SizedBox(width: 8),
+          ],
+        ],
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < machines.length; i++) ...[
+            Expanded(child: _buildMachineCard(i, machines[i], palette)),
+            if (i != machines.length - 1) const SizedBox(width: 8),
+          ],
+        ],
+      ),
     );
   }
 

@@ -80,9 +80,7 @@ class _MyPageScreenState extends State<MyPageScreen> with AppBannerMixin {
     } catch (e) {
       if (mounted) {
         setState(() => _localImage = null);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('업로드 실패: $e')));
+        showErrorBanner('프로필 사진을 올리지 못했습니다.');
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
