@@ -75,8 +75,11 @@ class _AdminStudentTabState extends State<AdminStudentTab> with AppBannerMixin {
       setState(() {
         _rooms = rooms;
         _loading = false;
-        // 사라진 방을 펼친 채로 두지 않는다.
-        if (!rooms.any((r) => r.roomId == _openRoomId)) _openRoomId = null;
+        // 사라졌거나 비어 버린 방은 접는다. 마지막 학생을 다른 방으로 옮기면
+        // 펼쳐 둔 방이 비는데, 빈 방은 눌러도 접히지 않아 구분선만 남는다.
+        if (!rooms.any((r) => r.roomId == _openRoomId && !r.isEmpty)) {
+          _openRoomId = null;
+        }
       });
     } on SessionExpiredException {
       if (mounted) context.go('/login');
