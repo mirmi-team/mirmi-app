@@ -185,7 +185,6 @@ class _ReturnStayScreenState extends State<ReturnStayScreen>
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
     return Stack(
       children: [
         KeyboardInset(
@@ -346,28 +345,21 @@ class _ReturnStayScreenState extends State<ReturnStayScreen>
                               controller: _phoneController,
                               enabled: _submittedStatus == null,
                             ),
-                            if (_submittedStatus != null) ...[
-                              const SizedBox(height: 14),
-                              Text(
-                                '이번 주는 이미 신청했습니다. 변경이 필요하면 사감실로 문의해 주세요.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: palette.textTertiary,
-                                ),
-                              ),
-                            ],
                             const SizedBox(height: 28),
                           ],
                         ],
                       ),
                     ),
                     if (_canStay)
-                      SubmitButton(
-                        text: _submittedStatus != null ? '이번 주 신청 완료' : '전송',
-                        loadingButton: _submitting,
-                        onPressed: _canSubmit ? _submit : null,
-                      ),
+                      // 신청을 마친 주에는 버튼을 두지 않는다. 회색 버튼은
+                      // '아직 조건이 덜 찼다' 로 읽혀서 눌러볼 것처럼 보인다.
+                      _submittedStatus != null
+                          ? const _SubmittedNotice()
+                          : SubmitButton(
+                              text: '전송',
+                              loadingButton: _submitting,
+                              onPressed: _canSubmit ? _submit : null,
+                            ),
                   ]),
                 ),
               ),
@@ -448,6 +440,19 @@ class _ChoiceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+
+    // 신청 전후 모양을 같게 둔다. 고른 쪽은 옅은 틸에 체크, 안 고른 쪽은
+    // 테두리만. 잠기면 안 고른 쪽 글자만 흐려서 '이미 정해졌다' 로 읽히게 한다.
+    final Color background = selected
+        ? AppBrand.primary.withValues(alpha: 0.12)
+        : Colors.transparent;
+    final Color border = selected
+        ? AppBrand.primary.withValues(alpha: 0.5)
+        : palette.borderSubtle;
+    final Color textColor = selected
+        ? AppBrand.primary
+        : (enabled ? palette.textPrimary : palette.textDisabled);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
@@ -457,16 +462,26 @@ class _ChoiceButton extends StatelessWidget {
         height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppBrand.primary : palette.bgSurface,
+          color: background,
           borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: palette.textPrimary,
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (selected) ...[
+              Icon(Icons.check, size: 16, color: textColor),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: textColor,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -485,24 +500,83 @@ class _PhoneField extends StatelessWidget {
     final palette = AppPalette.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: palette.bgSurface,
+        // 선택 버튼과 같이 테두리만 둔다. 잠기면 글자를 흐리고 자물쇠를 붙인다.
         borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: palette.borderSubtle),
       ),
       child: TextField(
         controller: controller,
-        readOnly: !enabled,
+        // readOnly 만 주면 눌렀을 때 커서가 생겨 고칠 수 있을 것처럼 보인다.
+        enabled: enabled,
         keyboardType: TextInputType.number,
         inputFormatters: [
           // 하이픈 없이 숫자 11자리만
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(_phoneDigits),
         ],
-        style: TextStyle(color: palette.textPrimary, fontSize: 13),
+        style: TextStyle(
+          color: enabled ? palette.textPrimary : palette.textTertiary,
+          fontSize: 13,
+        ),
         decoration: InputDecoration(
+          suffixIcon: enabled
+              ? null
+              : Icon(Icons.lock_outline, size: 18, color: palette.textTertiary),
           hintText: '숫자만 입력',
           hintStyle: TextStyle(color: palette.textTertiary, fontSize: 13),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 신청 완료 안내 ───────────────────────────────────────────────
+/// 신청을 마친 주에 전송 버튼 자리에 놓는다. 버튼처럼 보이지 않도록
+/// 알약 모양 대신 낮은 모서리의 상자로 그린다.
+class _SubmittedNotice extends StatelessWidget {
+  const _SubmittedNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      // SubmitButton 과 같은 자리에 오도록 바깥 여백을 맞춘다.
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        decoration: BoxDecoration(
+          color: AppBrand.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppBrand.primary.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle, color: AppBrand.primary, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '이번 주 신청 완료',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '변경이 필요하면 사감실로 문의해 주세요.',
+                    style: TextStyle(fontSize: 12, color: palette.textTertiary),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
