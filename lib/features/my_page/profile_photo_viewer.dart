@@ -76,6 +76,8 @@ class _ProfilePhotoViewerState extends State<_ProfilePhotoViewer> {
 
   bool get _hasPhoto => widget.image != null;
 
+  bool get _zoomed => _scale > 1.0;
+
   void _toggleMenu() => setState(() => _menuOpen = !_menuOpen);
 
   void _onBackgroundTap() {
@@ -143,7 +145,19 @@ class _ProfilePhotoViewerState extends State<_ProfilePhotoViewer> {
                       bottom: 6,
                       child: FadeTransition(
                         opacity: editFade,
-                        child: _EditButton(onTap: _toggleMenu),
+                        // 두 손가락으로 키우는 동안엔 사진이 버튼을 덮고 커지는데
+                        // 버튼만 제자리에 떠 있으면 어색하다. 키우기 시작하면 바로
+                        // 숨기고, 손을 떼 원래 크기로 돌아오면 다시 보인다.
+                        child: IgnorePointer(
+                          ignoring: _zoomed,
+                          child: AnimatedOpacity(
+                            opacity: _zoomed ? 0 : 1,
+                            duration: _zoomed
+                                ? Duration.zero
+                                : const Duration(milliseconds: 200),
+                            child: _EditButton(onTap: _toggleMenu),
+                          ),
+                        ),
                       ),
                     ),
                   ],
