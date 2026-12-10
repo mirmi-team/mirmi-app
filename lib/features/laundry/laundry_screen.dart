@@ -23,12 +23,10 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
   // 테마에 따라 바뀌는 색. build 에서 현재 팔레트를 받아 쓴다.
   late AppPalette _palette;
   Color get _textColor => _palette.textPrimary;
-  Color get _errorColor => _palette.statusError;
 
   bool _isLoading = true;
   bool _isScheduleLoading = false; // 요일 이동 시 표 안쪽만 로딩
   int _scheduleRequestId = 0;
-  String? _errorMessage;
   int? _floor;
   int? _roomNumber;
   List<Map<String, dynamic>> _machines = [];
@@ -85,18 +83,14 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
       if (mounted) context.go('/login');
     } on ApiException catch (e) {
       if (!mounted || requestId != _scheduleRequestId) return;
-      setState(() {
-        _errorMessage = e.message;
-        _isScheduleLoading = false;
-      });
+      setState(() => _isScheduleLoading = false);
+      showErrorBanner(e.message);
     } catch (_) {
       // 통신이 끊기면 ApiException 이 아니라 ClientException 이 올라온다.
       // 여기서 막지 않으면 로딩 플래그가 영영 true 로 남는다.
       if (!mounted || requestId != _scheduleRequestId) return;
-      setState(() {
-        _errorMessage = '시간표를 불러오지 못했습니다.';
-        _isScheduleLoading = false;
-      });
+      setState(() => _isScheduleLoading = false);
+      showErrorBanner('시간표를 불러오지 못했습니다.');
     }
   }
 
@@ -116,12 +110,7 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
   }
 
   Future<void> _loadData({bool silent = false}) async {
-    if (!silent && mounted) {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-    }
+    if (!silent && mounted) setState(() => _isLoading = true);
     try {
       // 기기 목록은 내 정보와 무관하므로 같이 보낸다.
       final meFuture = AuthService.getMe();
@@ -149,16 +138,13 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
       if (mounted) context.go('/login');
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-        _isLoading = false;
-      });
-    } catch (e) {
+      setState(() => _isLoading = false);
+      showErrorBanner(e.message);
+    } catch (_) {
+      // 통신 오류 원문(ClientException …)은 학생에게 보여주지 않는다.
       if (!mounted) return;
-      setState(() {
-        _errorMessage = '데이터를 불러오지 못했습니다: $e';
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
+      showErrorBanner(_loadFailedMessage);
     }
   }
 
@@ -181,11 +167,9 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
     } on SessionExpiredException {
       if (mounted) context.go('/login');
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      if (mounted) showErrorBanner(e.message);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _errorMessage = '시간표를 불러오지 못했습니다.');
+      if (mounted) showErrorBanner('시간표를 불러오지 못했습니다.');
     }
   }
 
@@ -253,6 +237,8 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
     }
   }
 
+  static const _loadFailedMessage = '세탁기 정보를 불러오지 못했습니다.';
+
   Future<void> _goToReservation(Map<String, dynamic> machine) async {
     final result = await Navigator.push<bool>(
       context,
@@ -313,19 +299,13 @@ class _LaundryScreenState extends State<LaundryScreen> with AppBannerMixin {
                         padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
                         sliver: SliverList(
                           delegate: SliverChildListDelegate([
-                            if (_errorMessage != null) ...[
-                              Text(
-                                _errorMessage!,
-                                style: TextStyle(color: _errorColor),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-
                             LaundryStatusSection(
                               floor: _floor,
                               machines: _machines,
                               todaySchedule: _todaySchedule,
                               onTapMachine: _goToReservation,
+                              onTapUnavailable: () =>
+                                  showErrorBanner(_loadFailedMessage),
                               loading: _isLoading,
                               showMachines: _isToday,
                             ),

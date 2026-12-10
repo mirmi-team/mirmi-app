@@ -17,6 +17,7 @@ class LaundryStatusSection extends StatelessWidget {
     required this.machines,
     required this.todaySchedule,
     this.onTapMachine,
+    this.onTapUnavailable,
     this.loading = false,
     this.showMachines = true,
   });
@@ -30,6 +31,10 @@ class LaundryStatusSection extends StatelessWidget {
   /// 카드를 눌렀을 때. null 이면 표시 전용. (홈에서는 넘기지 않는다)
   final void Function(Map<String, dynamic> machine)? onTapMachine;
 
+  /// 기기 정보를 못 받아 빈 카드만 깔려 있을 때 눌렀을 때. 예약 화면으로는
+  /// 넘어가지 않고, 부르는 쪽이 알림바로 사정을 알린다.
+  final VoidCallback? onTapUnavailable;
+
   /// true 면 기기 자리에 스켈레톤을 놓는다. 제목과 층 뱃지는 그대로 보인다.
   final bool loading;
 
@@ -41,8 +46,8 @@ class LaundryStatusSection extends StatelessWidget {
 
   static const _teal = AppBrand.primary;
 
-  /// 한 층에 놓인 세탁기 수. 로딩 중 자리를 잡아둘 때 쓴다.
-  static const _skeletonCount = 3;
+  /// 한 층에 놓인 세탁기 수. 로딩 중이나 정보를 못 받았을 때 자리를 잡아둔다.
+  static const _placeholderCount = 3;
   static const _cardHeight = 172.0;
 
   DateTime _timeOn(DateTime day, String hhmmss) {
@@ -127,18 +132,85 @@ class LaundryStatusSection extends StatelessWidget {
       loading: loading,
       skeleton: Row(
         children: [
-          for (int i = 0; i < _skeletonCount; i++) ...[
+          for (int i = 0; i < _placeholderCount; i++) ...[
             const Expanded(child: AppSkeleton(height: _cardHeight, radius: 10)),
-            if (i != _skeletonCount - 1) const SizedBox(width: 8),
+            if (i != _placeholderCount - 1) const SizedBox(width: 8),
           ],
         ],
       ),
-      child: Row(
+      // 기기 정보를 못 받았어도 자리는 비우지 않는다. 카드가 통째로 사라지면
+      // 화면이 무너져 보인다. 대신 상태 자리에 '—' 를 두고 예약으로는 막는다.
+      child: machines.isEmpty
+          ? Row(
+              children: [
+                for (int i = 0; i < _placeholderCount; i++) ...[
+                  Expanded(child: _buildUnavailableCard(i, palette)),
+                  if (i != _placeholderCount - 1) const SizedBox(width: 8),
+                ],
+              ],
+            )
+          : Row(
+              children: [
+                for (int i = 0; i < machines.length; i++) ...[
+                  Expanded(child: _buildMachineCard(i, machines[i], palette)),
+                  if (i != machines.length - 1) const SizedBox(width: 8),
+                ],
+              ],
+            ),
+    );
+  }
+
+  Widget _buildUnavailableCard(int index, AppPalette palette) {
+    final card = _cardFrame(
+      palette: palette,
+      index: index,
+      iconColor: palette.textTertiary,
+      compact: false,
+      detail: Text(
+        '—',
+        style: TextStyle(
+          color: palette.textTertiary,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    if (onTapUnavailable == null) return card;
+    return GestureDetector(onTap: onTapUnavailable, child: card);
+  }
+
+  /// 카드 틀. 번호 · 아이콘 · 상태 한 줄.
+  Widget _cardFrame({
+    required AppPalette palette,
+    required int index,
+    required Color iconColor,
+    required bool compact,
+    required Widget detail,
+  }) {
+    return Container(
+      height: _cardHeight,
+      padding: EdgeInsets.only(top: 16, bottom: compact ? 5 : 16),
+      decoration: BoxDecoration(
+        color: palette.bgSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.borderDefault, width: 1),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (int i = 0; i < machines.length; i++) ...[
-            Expanded(child: _buildMachineCard(i, machines[i], palette)),
-            if (i != machines.length - 1) const SizedBox(width: 8),
-          ],
+          Text(
+            '${index + 1}호',
+            style: TextStyle(
+              color: palette.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 흰색으로 두면 라이트 모드에서 흰 카드에 묻혀 안 보인다.
+          Icon(Icons.local_laundry_service, size: 54, color: iconColor),
+          SizedBox(height: compact ? 10 : 14),
+          detail,
         ],
       ),
     );
@@ -191,36 +263,12 @@ class LaundryStatusSection extends StatelessWidget {
             ),
           );
 
-    final card = Container(
-      height: _cardHeight,
-      padding: EdgeInsets.only(top: 16, bottom: isOccupied ? 5 : 16),
-      decoration: BoxDecoration(
-        color: palette.bgSurface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.borderDefault, width: 1),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '${index + 1}호',
-            style: TextStyle(
-              color: palette.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Icon(
-            Icons.local_laundry_service,
-            size: 54,
-            // 흰색으로 두면 라이트 모드에서 흰 카드에 묻혀 안 보인다.
-            color: isOccupied ? _teal : palette.textTertiary,
-          ),
-          SizedBox(height: isOccupied ? 10 : 14),
-          detailWidget,
-        ],
-      ),
+    final card = _cardFrame(
+      palette: palette,
+      index: index,
+      iconColor: isOccupied ? _teal : palette.textTertiary,
+      compact: isOccupied,
+      detail: detailWidget,
     );
 
     // 고장 난 기기는 카드 전체를 흐리게 하고 눌러도 예약 화면으로 가지 않는다.
